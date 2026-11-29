@@ -396,10 +396,10 @@
                 </div>
                 
                 <div class="input-group">
-                    <label>Launch Speed <span><output id="speedVal">50.0</output> m/s</span></label>
+                    <label>Launch Speed <span id="speedValContainer"><output id="speedVal">50.0</output> m/s</span></label>
                     <div class="input-row">
-                        <input type="range" id="speedRange" min="5" max="1200" step="1" value="50">
-                        <input type="number" id="speedInput" min="5" max="1200" step="0.1" value="50.0">
+                        <input type="range" id="speedRange" min="5" max="15000000" step="100" value="50">
+                        <input type="number" id="speedInput" min="5" max="15000000" step="0.1" value="50.0">
                     </div>
                 </div>
 
@@ -1039,6 +1039,28 @@
                 predictedPath = computeTrajectory(v0, angle, h0, mass, sizeMm, cd, windV, bounce, friction, gravity, 0.02);
             }
 
+            function updateSpeedDisplay(val) {
+                const num = parseFloat(val);
+                if (num >= 100000) {
+                    const kmVal = num / 1000;
+                    speedVal.innerHTML = `${kmVal >= 10 ? kmVal.toLocaleString(undefined, {maximumFractionDigits: 1}) : kmVal.toFixed(2)} <span style="color: #e11d48;">km/s</span>`;
+                } else {
+                    speedVal.innerHTML = `${num.toFixed(1)} m/s`;
+                }
+            }
+
+            speedRange.addEventListener('input', () => {
+                speedInput.value = speedRange.value;
+                updateSpeedDisplay(speedRange.value);
+                updatePrediction();
+            });
+            speedInput.addEventListener('input', () => {
+                speedRange.value = speedInput.value;
+                updateSpeedDisplay(speedInput.value);
+                updatePrediction();
+            });
+            updateSpeedDisplay(speedRange.value);
+
             function bindInputs(range, input, display, decimals = 1, triggersCustom = false) {
                 range.addEventListener('input', () => {
                     input.value = range.value;
@@ -1054,7 +1076,6 @@
                 });
             }
 
-            bindInputs(speedRange, speedInput, speedVal, 1, false);
             bindInputs(angleRange, angleInput, angleVal, 1, false);
             bindInputs(heightRange, heightInput, heightVal, 1, false);
             bindInputs(massRange, massInput, massVal, 4, true);
