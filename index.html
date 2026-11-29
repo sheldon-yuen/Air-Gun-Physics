@@ -474,8 +474,8 @@
                 <div class="input-group">
                     <label>Gravity (<i>g</i>) <span><output id="gravityVal">9.8</output> m/s²</span></label>
                     <div class="input-row">
-                        <input type="range" id="gravityRange" min="-10" max="2780" step="0.1" value="9.8">
-                        <input type="number" id="gravityInput" min="-10" max="2780" step="0.1" value="9.8">
+                        <input type="range" id="gravityRange" min="-10" max="1000000" step="0.1" value="9.8">
+                        <input type="number" id="gravityInput" min="-10" max="1000000" step="0.1" value="9.8">
                     </div>
                 </div>
 
@@ -494,7 +494,8 @@
                         <option value="neptune">Neptune — 11.15 m/s²</option>
                         <option value="jupiter">Jupiter — 24.79 m/s²</option>
                         <option value="sun">Sun — 274.0 m/s²</option>
-                        <option value="neutron">Neutron Star — 2780.0 m/s²</option>
+                        <option value="whitedwarf">White Dwarf — 1,000,000 m/s²</option>
+                        <option value="neutron">Neutron Star — 7,000,000,000,000 m/s²</option>
                     </select>
                 </div>
 
@@ -503,8 +504,8 @@
                     <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('mars')">Mars (3.7)</button>
                     <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('earth')">Earth (9.8)</button>
                     <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('jupiter')">Jupiter (24.8)</button>
-                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('sun')">Sun (274)</button>
-                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('neutron')">Neutron (2780)</button>
+                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('whitedwarf')">White Dwarf</button>
+                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('neutron')">Neutron Star</button>
                 </div>
 
                 <div style="display: flex; gap: 0.5rem; margin-top: 0.25rem;">
@@ -943,9 +944,8 @@
                         spinAngle += (vx / Math.max(0.05, radiusM)) * dt * 0.25;
 
                         if (y > maxH) maxH = y;
-
-                        if (gravity <= 0 && (y > 50000 || Math.abs(x) > 100000 || t > 120)) {
-                            points.push({x, y, vx, vy, t, state: gravity < 0 ? "Anti-G Escape" : "Zero-G Drift", spin: spinAngle});
+                        if (gravity <= 0 && (y > 50000 || Math.abs(x) > 100000)) {
+                            points.push({x, y, vx, vy, t, state: "Escaped (Anti-G)", spin: spinAngle});
                             break;
                         }
 
@@ -1035,7 +1035,7 @@
                 const gravity = isNaN(parsedG) ? 9.8 : parsedG;
 
                 const badge = document.getElementById('headerGravityBadge');
-                if (badge) badge.textContent = `Gravity: ${gravity.toFixed(1)} m/s²`;
+                if (badge) badge.textContent = `Gravity: ${gravity >= 1000 ? gravity.toExponential(1) : gravity.toFixed(1)} m/s²`;
                 predictedPath = computeTrajectory(v0, angle, h0, mass, sizeMm, cd, windV, bounce, friction, gravity, 0.02);
             }
 
@@ -1094,12 +1094,13 @@
                     neptune: 11.15,
                     jupiter: 24.79,
                     sun: 274.0,
-                    neutron: 2780.0
+                    whitedwarf: 1000000.0,
+                    neutron: 7000000000000.0
                 };
                 let gVal = planetGravs[planet] !== undefined ? planetGravs[planet] : 9.8;
                 gravityRange.value = gVal;
                 gravityInput.value = gVal;
-                gravityVal.textContent = Number(gVal).toFixed(1);
+                gravityVal.textContent = gVal >= 1000 ? gVal.toExponential(1) : Number(gVal).toFixed(1);
                 const pSelect = document.getElementById('planetSelect');
                 if (pSelect) pSelect.value = planet;
                 updatePrediction();
