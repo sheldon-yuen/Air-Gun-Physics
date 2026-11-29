@@ -369,7 +369,7 @@
             Physics Projectile Lab (4m Ragdoll Stickman Sandbox)
         </h1>
         <div style="display: flex; gap: 0.75rem; align-items: center;">
-            <span class="badge">Gravity: 9.8 m/s²</span>
+            <span class="badge" id="headerGravityBadge">Gravity: 9.8 m/s²</span>
             <span class="badge" id="zoomBadge">Zoom: 100%</span>
             <span class="badge" id="simStatus">Ready</span>
         </div>
@@ -469,6 +469,42 @@
                         <input type="range" id="frictionRange" min="0.02" max="1.0" step="0.02" value="0.25">
                         <input type="number" id="frictionInput" min="0.02" max="1.0" step="0.02" value="0.25">
                     </div>
+                </div>
+
+                <div class="input-group">
+                    <label>Gravity (<i>g</i>) <span><output id="gravityVal">9.8</output> m/s²</span></label>
+                    <div class="input-row">
+                        <input type="range" id="gravityRange" min="-10" max="2780" step="0.1" value="9.8">
+                        <input type="number" id="gravityInput" min="-10" max="2780" step="0.1" value="9.8">
+                    </div>
+                </div>
+
+                <div class="input-group" style="margin-top: -0.25rem;">
+                    <select id="planetSelect" onchange="if(this.value !== 'custom') setPlanet(this.value)">
+                        <option value="custom">Custom Gravity (Manual)</option>
+                        <option value="antigrav">Anti-Gravity — -9.80 m/s²</option>
+                        <option value="zerog">Zero-G (Space) — 0.00 m/s²</option>
+                        <option value="moon">Moon — 1.62 m/s²</option>
+                        <option value="mercury">Mercury — 3.70 m/s²</option>
+                        <option value="mars">Mars — 3.72 m/s²</option>
+                        <option value="uranus">Uranus — 8.87 m/s²</option>
+                        <option value="venus">Venus — 8.87 m/s²</option>
+                        <option value="earth" selected>Earth — 9.80 m/s²</option>
+                        <option value="saturn">Saturn — 10.44 m/s²</option>
+                        <option value="neptune">Neptune — 11.15 m/s²</option>
+                        <option value="jupiter">Jupiter — 24.79 m/s²</option>
+                        <option value="sun">Sun — 274.0 m/s²</option>
+                        <option value="neutron">Neutron Star — 2780.0 m/s²</option>
+                    </select>
+                </div>
+
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem;">
+                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('moon')">Moon (1.6)</button>
+                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('mars')">Mars (3.7)</button>
+                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('earth')">Earth (9.8)</button>
+                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('jupiter')">Jupiter (24.8)</button>
+                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('sun')">Sun (274)</button>
+                    <button class="secondary" style="font-size: 0.72rem; padding: 0.3rem;" onclick="setPlanet('neutron')">Neutron (2780)</button>
                 </div>
 
                 <div style="display: flex; gap: 0.5rem; margin-top: 0.25rem;">
@@ -600,6 +636,9 @@
             const frictionRange = document.getElementById('frictionRange');
             const frictionInput = document.getElementById('frictionInput');
             const frictionVal = document.getElementById('frictionVal');
+            const gravityRange = document.getElementById('gravityRange');
+            const gravityInput = document.getElementById('gravityInput');
+            const gravityVal = document.getElementById('gravityVal');
 
             const fireBtn = document.getElementById('fireBtn');
             const clearBtn = document.getElementById('clearBtn');
@@ -615,7 +654,6 @@
             const telemState = document.getElementById('telemState');
             const logBody = document.getElementById('logBody');
 
-            const g = 9.8;
             const rho = 1.225;
             let trials = [];
             let trialCounter = 0;
@@ -769,14 +807,16 @@
             }
 
             function updateStickmen(dt) {
+                const curG = isNaN(parseFloat(gravityInput.value)) ? 9.8 : parseFloat(gravityInput.value);
                 stickmen.forEach(sm => {
-                    if (sm.standing) return;
+                    if (sm.standing && curG >= 0) return;
+                    if (curG < 0) sm.standing = false;
 
                     const keys = Object.keys(sm.parts);
                     keys.forEach(k => {
                         let p = sm.parts[k];
                         let vx = (p.x - p.prevX) * 0.99;
-                        let vy = (p.y - p.prevY) * 0.99 - 9.8 * dt * dt;
+                        let vy = (p.y - p.prevY) * 0.99 - curG * dt * dt;
                         p.prevX = p.x;
                         p.prevY = p.y;
                         p.x += vx;
@@ -841,7 +881,8 @@
                 });
             }
 
-            function computeTrajectory(v0, angleDeg, h0, mass, diameterMm, cd, windV, restitution, rollingMu, stepSize = 0.01) {
+            // Computes full trajectory including airborne flight, ground bounces, and ground rolling until rest
+            function computeTrajectory(v0, angleDeg, h0, mass, diameterMm, cd, windV, restitution, rollingMu, gravity, stepSize = 0.01) {
                 const angleRad = angleDeg * Math.PI / 180;
                 let x = 0;
                 let y = h0;
@@ -874,7 +915,7 @@
                             const vRel = Math.sqrt(relVx * relVx + relVy * relVy);
                             const dragForceFactor = (kAerodynamic / mass) * vRel;
                             const ax = -dragForceFactor * relVx;
-                            const ay = -g - dragForceFactor * relVy;
+                            const ay = -gravity - dragForceFactor * relVy;
                             return {ax, ay};
                         }
 
@@ -903,6 +944,12 @@
 
                         if (y > maxH) maxH = y;
 
+                        if (gravity <= 0 && (y > 50000 || Math.abs(x) > 100000 || t > 120)) {
+                            points.push({x, y, vx, vy, t, state: gravity < 0 ? "Anti-G Escape" : "Zero-G Drift", spin: spinAngle});
+                            break;
+                        }
+
+                        // Ground Contact Check
                         if (y <= 0 && vy < 0) {
                             const prev = points[points.length - 1];
                             const frac = prev.y > 0 ? prev.y / (prev.y - y) : 0;
@@ -930,13 +977,22 @@
                             points.push({x, y, vx, vy, t, state: bounceCount > 0 ? "Bouncing" : "Airborne", spin: spinAngle});
                         }
                     } else if (state === "Rolling") {
+                        if (gravity < 0) {
+                            state = "Airborne";
+                            vy = -gravity * dt;
+                            y += vy * dt;
+                            t += dt;
+                            points.push({x, y, vx, vy, t, state: "Airborne", spin: spinAngle});
+                            continue;
+                        }
+
                         const relVx = vx - windV;
                         const dragAccelX = -((kAerodynamic / mass) * Math.abs(relVx) * relVx);
-                        const frictionAccelX = Math.abs(vx) > 0.001 ? -Math.sign(vx) * rollingMu * g : 0;
+                        const frictionAccelX = Math.abs(vx) > 0.001 ? -Math.sign(vx) * rollingMu * gravity : 0;
                         const totalAx = dragAccelX + frictionAccelX;
 
                         const nextVx = vx + totalAx * dt;
-                        if ((vx * nextVx <= 0 && Math.abs(dragAccelX) <= rollingMu * g) || Math.abs(nextVx) < 0.03) {
+                        if ((vx * nextVx <= 0 && Math.abs(dragAccelX) <= rollingMu * gravity) || Math.abs(nextVx) < 0.03) {
                             vx = 0;
                             vy = 0;
                             y = 0;
@@ -975,8 +1031,12 @@
                 const windV = parseFloat(windInput.value) || 0;
                 const bounce = parseFloat(bounceInput.value) ?? 0.55;
                 const friction = parseFloat(frictionInput.value) || 0.25;
+                const parsedG = parseFloat(gravityInput.value);
+                const gravity = isNaN(parsedG) ? 9.8 : parsedG;
 
-                predictedPath = computeTrajectory(v0, angle, h0, mass, sizeMm, cd, windV, bounce, friction, 0.02);
+                const badge = document.getElementById('headerGravityBadge');
+                if (badge) badge.textContent = `Gravity: ${gravity.toFixed(1)} m/s²`;
+                predictedPath = computeTrajectory(v0, angle, h0, mass, sizeMm, cd, windV, bounce, friction, gravity, 0.02);
             }
 
             function bindInputs(range, input, display, decimals = 1, triggersCustom = false) {
@@ -1003,6 +1063,7 @@
             bindInputs(windRange, windInput, windVal, 1, false);
             bindInputs(bounceRange, bounceInput, bounceVal, 2, false);
             bindInputs(frictionRange, frictionInput, frictionVal, 2, false);
+            bindInputs(gravityRange, gravityInput, gravityVal, 1, false);
 
             window.setPreset = function(type) {
                 markCustom();
@@ -1019,6 +1080,40 @@
                 updatePrediction();
             };
 
+            window.setPlanet = function(planet) {
+                const planetGravs = {
+                    antigrav: -9.80,
+                    zerog: 0.00,
+                    moon: 1.62,
+                    mercury: 3.70,
+                    mars: 3.72,
+                    uranus: 8.87,
+                    venus: 8.87,
+                    earth: 9.80,
+                    saturn: 10.44,
+                    neptune: 11.15,
+                    jupiter: 24.79,
+                    sun: 274.0,
+                    neutron: 2780.0
+                };
+                let gVal = planetGravs[planet] !== undefined ? planetGravs[planet] : 9.8;
+                gravityRange.value = gVal;
+                gravityInput.value = gVal;
+                gravityVal.textContent = Number(gVal).toFixed(1);
+                const pSelect = document.getElementById('planetSelect');
+                if (pSelect) pSelect.value = planet;
+                updatePrediction();
+            };
+
+            gravityRange.addEventListener('input', () => {
+                const pSelect = document.getElementById('planetSelect');
+                if (pSelect) pSelect.value = 'custom';
+            });
+            gravityInput.addEventListener('input', () => {
+                const pSelect = document.getElementById('planetSelect');
+                if (pSelect) pSelect.value = 'custom';
+            });
+
             updatePrediction();
 
             fireBtn.addEventListener('click', () => {
@@ -1031,6 +1126,8 @@
                 const windV = parseFloat(windInput.value);
                 const bounce = parseFloat(bounceInput.value);
                 const friction = parseFloat(frictionInput.value);
+                const parsedG = parseFloat(gravityInput.value);
+                const gravity = isNaN(parsedG) ? 9.8 : parsedG;
 
                 const objKey = objectSelect.value;
                 const objInfo = objectPresets[objKey] || objectPresets.custom;
@@ -1038,7 +1135,7 @@
                 simStatus.textContent = "Simulating...";
                 simStatus.style.color = "var(--accent)";
 
-                const result = computeTrajectory(v0, angle, h0, mass, sizeMm, cd, windV, bounce, friction, 0.01);
+                const result = computeTrajectory(v0, angle, h0, mass, sizeMm, cd, windV, bounce, friction, gravity, 0.01);
                 const color = colorPalette[trialCounter % colorPalette.length];
 
                 trialCounter++;
@@ -1213,13 +1310,13 @@
                 let maxApexView = 50;
 
                 currentTrails.forEach(t => {
-                    if (t.range > maxDistView) maxDistView = t.range * 1.15;
-                    if (t.apex > maxApexView) maxApexView = t.apex * 1.3;
+                    if (t.range > maxDistView) maxDistView = Math.min(2500, t.range * 1.15);
+                    if (t.apex > maxApexView) maxApexView = Math.min(1500, t.apex * 1.3);
                 });
 
                 if (predictLineToggle.checked && predictedPath) {
-                    if (predictedPath.maxRange > maxDistView) maxDistView = predictedPath.maxRange * 1.15;
-                    if (predictedPath.maxApex > maxApexView) maxApexView = predictedPath.maxApex * 1.3;
+                    if (predictedPath.maxRange > maxDistView) maxDistView = Math.min(2500, predictedPath.maxRange * 1.15);
+                    if (predictedPath.maxApex > maxApexView) maxApexView = Math.min(1500, predictedPath.maxApex * 1.3);
                 }
 
                 const paddingX = 80;
@@ -1239,7 +1336,7 @@
                     activeFlight.currentIndex += 3;
                     if (activeFlight.currentIndex >= pts.length) {
                         activeFlight.currentIndex = pts.length - 1;
-                        simStatus.textContent = "Resting on Floor";
+                        simStatus.textContent = pts[pts.length - 1].state;
                         simStatus.style.color = "var(--success)";
                     }
 
@@ -1316,6 +1413,7 @@
                 ctx.fillStyle = 'rgba(203, 213, 225, 0.4)';
                 ctx.fillRect(paddingX - 20, originY, width - paddingX + 20, height - originY);
 
+                // Draw 4m Upright Stickmen
                 stickmen.forEach(sm => {
                     ctx.strokeStyle = '#0f172a';
                     ctx.lineWidth = 3.5;
@@ -1349,31 +1447,33 @@
                     ctx.stroke();
                     ctx.setLineDash([]);
 
-                    let impactX = originX + predictedPath.firstImpact * scale;
-                    ctx.strokeStyle = '#f59e0b';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.arc(impactX, originY, 4, 0, Math.PI * 2);
-                    ctx.stroke();
-
                     const lastPt = pPts[pPts.length - 1];
-                    let landX = originX + lastPt.x * scale;
-                    let landY = originY;
+                    if (lastPt.y <= 0.05) {
+                        let impactX = originX + predictedPath.firstImpact * scale;
+                        ctx.strokeStyle = '#f59e0b';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.arc(impactX, originY, 4, 0, Math.PI * 2);
+                        ctx.stroke();
 
-                    ctx.strokeStyle = '#e11d48';
-                    ctx.lineWidth = 2;
-                    ctx.beginPath();
-                    ctx.arc(landX, landY, 6, 0, Math.PI * 2);
-                    ctx.stroke();
+                        let landX = originX + lastPt.x * scale;
+                        let landY = originY;
 
-                    ctx.beginPath();
-                    ctx.moveTo(landX - 10, landY);
-                    ctx.lineTo(landX + 10, landY);
-                    ctx.stroke();
+                        ctx.strokeStyle = '#e11d48';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.arc(landX, landY, 6, 0, Math.PI * 2);
+                        ctx.stroke();
 
-                    ctx.fillStyle = '#0f172a';
-                    ctx.font = 'bold 11px monospace';
-                    ctx.fillText(`Stop: ${predictedPath.maxRange.toFixed(1)}m`, landX - 28, landY - 12);
+                        ctx.beginPath();
+                        ctx.moveTo(landX - 10, landY);
+                        ctx.lineTo(landX + 10, landY);
+                        ctx.stroke();
+
+                        ctx.fillStyle = '#0f172a';
+                        ctx.font = 'bold 11px monospace';
+                        ctx.fillText(`Stop: ${predictedPath.maxRange.toFixed(1)}m`, landX - 28, landY - 12);
+                    }
                 }
 
                 currentTrails.forEach(trail => {
